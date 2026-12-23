@@ -1,0 +1,35 @@
+name: Build app
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Add the iPhone project
+        run: |
+          name=$(sed -n 's/^name:[[:space:]]*\([a-z0-9_]*\).*/\1/p' pubspec.yaml | head -n 1)
+          flutter create --platforms=ios --project-name "$name" .
+      - run: flutter build ios --release --no-codesign
+      - name: Package the app
+        run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry iphone-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: iphone-unsigned-ipa
+          path: iphone-unsigned.ipa
