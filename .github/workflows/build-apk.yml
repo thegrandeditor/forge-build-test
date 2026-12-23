@@ -11,6 +11,13 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  APP_NAME: "SpendLog"
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -23,10 +30,18 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Keep the signing key between builds
+        uses: actions/cache@v6
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-key
       - name: Add the Android project
         run: |
           name=$(sed -n 's/^name:[[:space:]]*\([a-z0-9_]*\).*/\1/p' pubspec.yaml | head -n 1)
-          flutter create --platforms=android --project-name "$name" .
+          owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')
+          org="io.github.${owner/#[0-9]/u}"
+          flutter create --platforms=android --org "$org" --project-name "$name" .
+          sed -i "s/android:label=\"$name\"/android:label=\"$APP_NAME\"/" android/app/src/main/AndroidManifest.xml
       - name: Support plugins that need newer Java features
         run: |
           gradle=android/app/build.gradle.kts
